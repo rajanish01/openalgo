@@ -51,6 +51,14 @@ Read that section before changing the area it covers.
 
 23. The evals in `evals/` prove the platform is production grade. Before a pull request, run the suites of every area it touches; hard gates (security, login, math, containment, order correctness) never fail; a threshold or baseline moves only with a written reason in the same commit; an eval is never weakened to pass. [Evals]
 
+**Branching and approvals**
+
+24. `main` is live only and protected: it changes only through a release pull request from `develop`. `develop` is protected and pull-request-only: no direct commits or pushes to either, by people or by agents. [Code quality > Branching]
+25. New strategy work always starts on `strategy/<strategy-name>`, cut from `develop`; other work is cut from `develop` and lands there by pull request. A strategy file under `workspace/` is local and gitignored: never commit strategy work or progress to a remote. [Code quality > Branching]
+26. Ask before changing the framework: present the intended files and change and wait for explicit approval before editing framework code; strategy-only local files and `/tmp` scratch files are exempt, and commit, push, pull request and merge each need their own go-ahead. [Code quality > Branching]
+27. Before creating any file, read the governing section of this file and the area's skill and search for an existing file or helper; scratch, probe and rehearsal files go to `/tmp`, never into the repository, and a new repository file is created only when a rule or the definition of done requires it. [Code quality > Branching]
+28. Before every commit and every push, scan the staged diff for secrets or credentials and for strategy or progress files; a diff that carries either is never committed or pushed. [Code quality > Branching]
+
 ## Overview
 
 OpenAlgo is a production algorithmic trading platform: Flask backend, React 19
@@ -178,8 +186,9 @@ uv pip install "gunicorn>=25.0,<26" "eventlet==0.41.2"
 .venv/bin/python -m pytest test/test_gthread_*.py -o addopts="" --timeout=120 -rs
 ```
 
-- **Main stays green.** Check `gh run list --workflow CI --branch main` before
-  starting. A red `gthread-migration` on main is fixed first, in its own pull
+- **Develop stays green.** Check `gh run list --workflow CI --branch develop` before
+  starting; check `main` too before a release pull request, since `main` is the
+  live branch. A red `gthread-migration` on develop is fixed first, in its own pull
   request, before new work lands on top of it.
 - **A flaky test is fixed, never re-run into green.** Find the race and write a
   test that reproduces it. The one that broke main after #2217: the control case
@@ -1306,12 +1315,69 @@ Adding a package is a decision, and the pull request says why:
 - it is added with `uv add` (or `npm install` in `frontend/`), and the lock file
   is committed with it. `pip-audit` in CI stays green.
 
+### Branching: main is live, develop is integration
+
+Two long-lived branches, both protected. This section is the rule agents follow;
+it does not set GitHub's branch-protection settings, which remain a manual
+repository setting and are never changed by an agent.
+
+| Branch | Purpose | How a change lands |
+|---|---|---|
+| `main` | Live production | Only a release pull request from `develop` |
+| `develop` | Integration | Pull request only, from a branch cut from `develop` |
+| `strategy/<strategy-name>` | One new or dry-run strategy | Cut from `develop`; its pull request to `develop` carries tracked changes only |
+| `fix/<name>`, `feat/<name>`, `docs/<name>`, `refactor/<name>` | Non-strategy work | Cut from `develop`; pull request to `develop` |
+
+- **Never commit on `main` or `develop`, and never push to either.** Check
+  `git branch --show-current` before every commit. A commit made on a protected
+  branch, or a `HEAD:main` / `HEAD:develop` push, is a broken rule even when the
+  change itself is right: move it to a work branch instead.
+- **Hotfix:** the one path branched from `main`. Cut `hotfix/<name>` from `main`,
+  pull request to `main`, then back-merge into `develop` in the same piece of
+  work, so live and integration never drift. Any other urgent fix goes through
+  `develop` first and rides the next release pull request.
+- **Strategies and dry runs stay local.** Before creating a strategy file, cut
+  `strategy/<strategy-name>` from `develop` (name: lowercase, hyphens between
+  words). The strategy file itself (`workspace/execution/<name>/<name>.py`,
+  lowercase with underscores) and all strategy progress — backtest and research
+  output, run logs, progress notes — are local workspace data: gitignored, never
+  committed or pushed, never force-added. A dry run that needs a framework fix
+  lands that fix in `develop` by pull request from the strategy branch (or a
+  separate `fix/<name>` branch); a dry run needing no tracked change opens no
+  pull request.
+- **Approval before framework changes.** Framework code is everything that is
+  not a local strategy file: `app.py`, `blueprints/`, `services/`, `database/`,
+  `broker/`, `sandbox/`, `utils/`, `restx_api/`, `frontend/src/` and the like.
+  Present the intended files and the change, and wait for explicit approval
+  before editing any of it; expanding an approved plan to new framework files
+  needs fresh approval. Exempt: strategy-only local files on a `strategy/*`
+  branch and scratch files under `/tmp`. Approval to edit is not approval to
+  commit, push, open a pull request or merge: each needs its own go-ahead, and
+  an agent never merges without one.
+- **Creating files.** Before creating any file, read the governing section of
+  this file and the area's skill, and search for an existing file or helper to
+  reuse; create the file at the location those prescribe. Scratch, probe,
+  rehearsal and other throwaway files go to `/tmp` (outside the repository) and
+  are never committed. Do not create a new Markdown, test or notes file in the
+  repository unless a rule or the definition of done requires it — the test a
+  bug fix ships with is required and belongs in `test/`; a scratch test does
+  not, and goes to `/tmp`.
+- **Secrets and strategy data never leave the machine.** Before every commit
+  and every push: stage named files only, review `git status` and
+  `git diff --cached`, and scan the staged diff for secrets or credentials
+  (API keys, tokens, passwords, `.env` values, private keys) and for strategy
+  or progress files. If either appears, stop, unstage it, and rescan; a diff
+  carrying a secret or strategy data is never committed or pushed.
+
 ### Pull requests
 
+- Target `develop`. `main` accepts only the release pull request from `develop`
+  (and a `hotfix/<name>` pull request, back-merged to `develop`); see
+  **Branching** above.
 - One concern per pull request: a refactor, a dependency bump and a behaviour
   change go separately.
 - Aim for under about 400 changed lines, not counting tests, lock files and
-  generated files. A larger change is split into steps that each leave main
+  generated files. A larger change is split into steps that each leave develop
   working.
 - The description says what changed, why, how it was verified (the commands and
   their results), and what is not covered.
@@ -1356,6 +1422,13 @@ A change is done when all of these hold, and not before:
    command a doc or skill gives has been run from a clean checkout.
 7. Every cubic and Codex review thread is answered and resolved (see **Pull
    requests**).
+8. The branching rules hold: the work branch was cut from the right base
+   (`strategy/<strategy-name>` for new strategies, otherwise from `develop`),
+   the pull request targets `develop` (`main` only for a release or a hotfix
+   back-merged to `develop`), approval was obtained before any framework edit,
+   no scratch file sits in the repository (scratch went to `/tmp`), and the
+   pre-commit and pre-push scan found no secret, credential, strategy file or
+   progress file in the diff (see **Branching**).
 
 ## Frontend build
 
@@ -1366,8 +1439,8 @@ to `main` after every successful push.
 
 - **Production servers and backend-only contributors need no Node.js.** A plain `git pull` from `main` brings the latest UI. This is the canonical upgrade path.
 - **React developers** run `cd frontend && npm install && npm run build` (or `npm run dev`) locally, since the local `.gitignore` will not track their output. Build only — tests run in CI.
-- **Feature branches** CI has not built may carry stale or missing `dist/`. Build locally or rebase onto recent `main`.
-- **A local build on a branch cut from `main` rewrites tracked files under `frontend/dist/`.** Never stage them (`git add -A -- . ':!frontend/dist'`); `git checkout -- frontend/dist` restores them. A user testing a branch with `uv run app.py` needs that local build, and the commit still carries source only.
+- **Feature branches** CI has not built may carry stale or missing `dist/`. Build locally or rebase onto recent `develop`.
+- **A local build on a branch cut from `develop` rewrites tracked files under `frontend/dist/`.** Never stage them (`git add -A -- . ':!frontend/dist'`); `git checkout -- frontend/dist` restores them. A user testing a branch with `uv run app.py` needs that local build, and the commit still carries source only.
 
 Config lives in `.env`; `VALID_BROKERS` gates which broker plugins load, and
 plugins are discovered at startup only. A first start with no `.env` creates it

@@ -351,7 +351,7 @@ git pull origin develop
 git checkout -b feature/your-feature-name
 ```
 
-> **Branching model:** `main` is live-only and protected — it changes only through a release pull request from `develop`. `develop` is protected and pull-request-only: no direct commits or pushes to either branch. Cut every branch above from `develop` and target its pull request at `develop`. New strategy work always starts on `strategy/<strategy-name>`: the strategy file under `workspace/` is gitignored local data and is never committed or pushed; the pull request to `develop` carries only the tracked changes the dry run needed, if any.
+> **Branching model:** `main` is live-only and protected — it changes only through a release pull request from `develop`. `develop` is protected and pull-request-only: no direct commits or pushes to either branch. Cut every branch above from `develop` and target its pull request at `develop`. All strategy forks happen from `develop`: new strategies, dry runs and variants always start on `strategy/<strategy-name>` cut from the latest `develop`, never from `main`, a hotfix branch or another strategy branch. The strategy file under `workspace/` is gitignored local data and is never committed or pushed; the pull request to `develop` carries only the tracked changes the dry run needed, if any.
 
 ### 4. Make Your Changes
 

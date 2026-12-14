@@ -54,7 +54,7 @@ Read that section before changing the area it covers.
 **Branching and approvals**
 
 24. `main` is live only and protected: it changes only through a release pull request from `develop`. `develop` is protected and pull-request-only: no direct commits or pushes to either, by people or by agents. [Code quality > Branching]
-25. New strategy work always starts on `strategy/<strategy-name>`, cut from `develop`; other work is cut from `develop` and lands there by pull request. A strategy file under `workspace/` is local and gitignored: never commit strategy work or progress to a remote. [Code quality > Branching]
+25. All strategy forks happen from `develop`: new strategies, dry runs and variants always start on `strategy/<strategy-name>` cut from the latest `develop` — never from `main`, a hotfix or another strategy branch; other work is cut from `develop` and lands there by pull request. A strategy file under `workspace/` is local and gitignored: never commit strategy work or progress to a remote. [Code quality > Branching]
 26. Ask before changing the framework: present the intended files and change and wait for explicit approval before editing framework code; strategy-only local files and `/tmp` scratch files are exempt, and commit, push, pull request and merge each need their own go-ahead. [Code quality > Branching]
 27. Before creating any file, read the governing section of this file and the area's skill and search for an existing file or helper; scratch, probe and rehearsal files go to `/tmp`, never into the repository, and a new repository file is created only when a rule or the definition of done requires it. [Code quality > Branching]
 28. Before every commit and every push, scan the staged diff for secrets or credentials and for strategy or progress files; a diff that carries either is never committed or pushed. [Code quality > Branching]
@@ -1336,9 +1336,14 @@ repository setting and are never changed by an agent.
   pull request to `main`, then back-merge into `develop` in the same piece of
   work, so live and integration never drift. Any other urgent fix goes through
   `develop` first and rides the next release pull request.
-- **Strategies and dry runs stay local.** Before creating a strategy file, cut
-  `strategy/<strategy-name>` from `develop` (name: lowercase, hyphens between
-  words). The strategy file itself (`workspace/execution/<name>/<name>.py`,
+- **Strategies and dry runs stay local. All strategy forks happen from
+  `develop`.** Before creating or forking a strategy file — a new strategy, a
+  dry run, or a variant of an existing strategy — cut
+  `strategy/<strategy-name>` from the latest `develop` (update it first; name:
+  lowercase, hyphens between words). Never cut a strategy branch from `main`, a
+  `hotfix/<name>` branch, or another `strategy/*` branch: a variant copies the
+  parent's local, gitignored strategy file into its own workspace folder on the
+  new branch instead. The strategy file itself (`workspace/execution/<name>/<name>.py`,
   lowercase with underscores) and all strategy progress — backtest and research
   output, run logs, progress notes — are local workspace data: gitignored, never
   committed or pushed, never force-added. A dry run that needs a framework fix
@@ -1423,7 +1428,9 @@ A change is done when all of these hold, and not before:
 7. Every cubic and Codex review thread is answered and resolved (see **Pull
    requests**).
 8. The branching rules hold: the work branch was cut from the right base
-   (`strategy/<strategy-name>` for new strategies, otherwise from `develop`),
+   (every strategy fork — new strategy, dry run or variant — on
+   `strategy/<strategy-name>` from the latest `develop`, otherwise from
+   `develop`),
    the pull request targets `develop` (`main` only for a release or a hotfix
    back-merged to `develop`), approval was obtained before any framework edit,
    no scratch file sits in the repository (scratch went to `/tmp`), and the

@@ -332,14 +332,14 @@ upgrade path for a deployment.
 - **Do not commit `frontend/dist/` yourself.** CI owns that directory. The `.gitignore` entry does not protect you here, because those files are already tracked: a local `npm run build` modifies them and `git add .` stages the result. Check `git status` and run `git restore frontend/dist` before committing. A hand-built `dist/` in a pull request is review noise that conflicts on merge.
 - **Backend and documentation contributors:** nothing to do here. The UI in your clone is already built.
 - **Frontend contributors:** run `cd frontend && OPENUI_TELEMETRY_DISABLED=1 npm install && npm run build` (or `npm run dev`) to see your changes locally, and commit only your `frontend/src/` sources.
-- **Feature branches CI has not built** may carry a stale or missing `dist/`. Rebase onto recent `main`, or build locally.
+- **Feature branches CI has not built** may carry a stale or missing `dist/`. Rebase onto recent `develop`, or build locally.
 
 ### 3. Create a Feature Branch
 
 ```bash
-# Update your main branch
-git checkout main
-git pull upstream main
+# Update your develop branch (main is live-only; see below)
+git checkout develop
+git pull origin develop
 
 # Create a new branch for your feature
 # Branch naming convention:
@@ -347,8 +347,11 @@ git pull upstream main
 # - bugfix/bug-name         : Bug fixes
 # - docs/doc-name           : Documentation
 # - refactor/refactor-name  : Code refactoring
+# - strategy/strategy-name  : New or dry-run strategy work (see below)
 git checkout -b feature/your-feature-name
 ```
+
+> **Branching model:** `main` is live-only and protected — it changes only through a release pull request from `develop`. `develop` is protected and pull-request-only: no direct commits or pushes to either branch. Cut every branch above from `develop` and target its pull request at `develop`. All strategy forks happen from `develop`: new strategies, dry runs and variants always start on `strategy/<strategy-name>` cut from the latest `develop`, never from `main`, a hotfix branch or another strategy branch. The strategy file under `workspace/` is gitignored local data and is never committed or pushed; the pull request to `develop` carries only the tracked changes the dry run needed, if any.
 
 ### 4. Make Your Changes
 
@@ -473,6 +476,8 @@ git push origin feature/your-feature-name
 ```
 
 ### 7. Create a Pull Request
+
+Open the pull request against `develop`, not `main` — `main` accepts only the release pull request from `develop` (and a hotfix pull request, back-merged to `develop`).
 
 1. Go to your fork on GitHub
 2. Click **"Compare & pull request"**
@@ -926,9 +931,11 @@ npm run check
 Start with [`docs/INDEX.md`](docs/INDEX.md), the map of OpenAlgo's canonical
 documentation. Follow it to the existing source for the topic and update that
 file instead of copying the same guidance into a second page. Use a `docs/`
-branch for a documentation-only change, for example:
+branch, cut from `develop` with its pull request targeting `develop`, for a
+documentation-only change, for example:
 
 ```bash
+git checkout develop
 git checkout -b docs/clarify-order-constants
 ```
 

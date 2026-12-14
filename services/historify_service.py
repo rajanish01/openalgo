@@ -10,6 +10,7 @@ Business logic for historical market data management:
 """
 
 import os
+import re
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -68,6 +69,47 @@ def _underscore_candidates(symbol: str) -> list[str]:
     return candidates
 
 
+# Index underlyings whose F&O symbols follow [Base][DDMMMYY][strike][CE|PE]
+# (or [Base][DDMMMYY]FUT) exactly. The watchlist also holds symbols whose
+# data arrived by upload, so an expired contract — purged from the master
+# contract when the next download replaced it — must still be addable;
+# a broker download for it will fail later and say so per symbol.
+_FNO_INDEX_UNDERLYINGS = (
+    "BANKNIFTY",
+    "FINNIFTY",
+    "MIDCPNIFTY",
+    "NIFTYNXT50",
+    "SENSEX50",
+    "BANKEX",
+    "SENSEX",
+    "NIFTY",
+)
+_FNO_SYMBOL_RE = re.compile(
+    r"^([A-Z]+)(\d{2})(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)(\d{2})"
+    r"(FUT|\d+(?:\.\d+)?(?:CE|PE))$"
+)
+_FNO_MONTHS = {
+    name: number
+    for number, name in enumerate(
+        ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"),
+        start=1,
+    )
+}
+
+
+def _is_known_index_fno_symbol(symbol: str) -> bool:
+    """True for a well-formed index future/option symbol, expired or not."""
+    match = _FNO_SYMBOL_RE.match(symbol)
+    if match is None or match.group(1) not in _FNO_INDEX_UNDERLYINGS:
+        return False
+    try:
+        date(2000 + int(match.group(4)), _FNO_MONTHS[match.group(3)], int(match.group(2)))
+    except ValueError:
+        return False
+    tail = match.group(5)
+    return tail == "FUT" or float(tail[:-2]) > 0
+
+
 def resolve_symbol(symbol: str, exchange: str) -> tuple[str | None, str]:
     """
     Find the master contract symbol a trader means.
@@ -110,6 +152,12 @@ def resolve_symbol(symbol: str, exchange: str) -> tuple[str | None, str]:
                     f"Symbol '{symbol}' could be {' or '.join(matches)} on {exchange}. "
                     "Enter the exact symbol.",
                 )
+
+        # An expired index contract is no longer in the master contract, but
+        # the symbol as written is exact and its data can still arrive by
+        # upload. Accept only the strict index F&O shapes — never a guess.
+        if exchange in ("NFO", "BFO") and _is_known_index_fno_symbol(symbol):
+            return symbol, ""
 
         return (
             None,

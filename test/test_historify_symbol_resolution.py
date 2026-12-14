@@ -122,6 +122,58 @@ def test_an_unknown_symbol_is_refused_with_a_reason():
     assert "not found" in error
 
 
+@pytest.mark.parametrize(
+    ("symbol", "exchange"),
+    [
+        ("NIFTY22SEP2623050CE", "NFO"),
+        ("NIFTY08DEC2625900PE", "NFO"),
+        ("SENSEX10DEC2684600CE", "BFO"),
+        ("BANKNIFTY23NOV2664800PE", "NFO"),
+        ("NIFTY25DEC26FUT", "NFO"),
+        ("SENSEX25DEC26FUT", "BFO"),
+    ],
+)
+def test_expired_index_fno_symbols_resolve_as_written(symbol, exchange):
+    # Expired contracts are purged from the master contract, so the fake
+    # lookup above finds none of these; the strict index F&O shape accepts
+    # the symbol exactly as written for watchlist/upload use.
+    assert historify_service.resolve_symbol(symbol, exchange) == (symbol, "")
+
+
+@pytest.mark.parametrize(
+    ("symbol", "exchange"),
+    [
+        ("NIFTY22SEP2623050XX", "NFO"),  # unknown option type
+        ("NIFTY32SEP2623050CE", "NFO"),  # no such calendar date
+        ("NOSUCH22SEP2623050CE", "NFO"),  # underlying not a known index
+        ("RELIANCE22SEP262500CE", "NFO"),  # equity option: not the index shape
+        ("NIFTY22SEP2623050CE", "NSE"),  # index F&O shape on the wrong exchange
+        ("NIFTY22SEP260CE", "NFO"),  # strike missing
+    ],
+)
+def test_malformed_fno_symbols_stay_refused(symbol, exchange):
+    resolved, error = historify_service.resolve_symbol(symbol, exchange)
+    assert resolved is None
+    assert "not found" in error
+
+
+def test_bulk_add_stores_an_expired_index_option(db_path):
+    ok, resp, status = historify_service.bulk_add_to_watchlist(
+        [
+            {"symbol": "NIFTY22SEP2623050CE", "exchange": "NFO"},
+            {"symbol": "RELIANCE", "exchange": "NSE"},
+        ]
+    )
+
+    assert ok and status == 200
+    assert resp["added"] == 2
+    assert resp["failed"] == []
+    assert _watchlist(db_path) == [
+        ("NIFTY22SEP2623050CE", "NFO"),
+        ("RELIANCE", "NSE"),
+    ]
+
+
 def test_bulk_add_stores_master_contract_symbols_and_reports_every_refusal(db_path):
     pasted = ["M&M", "BAJAJ-AUTO", "M_M", "J_KBANK", "A_B", "NOSUCH", "RELIANCE"]
     ok, resp, status = historify_service.bulk_add_to_watchlist(

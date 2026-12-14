@@ -5,7 +5,14 @@ export interface PythonStrategy {
   name: string
   file_name: string
   exchange: string
-  status: 'stopped' | 'running' | 'error' | 'scheduled' | 'paused' | 'manually_stopped'
+  status:
+    | 'stopped'
+    | 'running'
+    | 'error'
+    | 'scheduled'
+    | 'paused'
+    | 'manually_stopped'
+    | 'not_scheduled'
   status_message?: string
   process_id: number | null
   last_started: string | null
@@ -129,6 +136,7 @@ export const STATUS_COLORS: Record<string, string> = {
   scheduled: 'bg-blue-500',
   paused: 'bg-yellow-500',
   manually_stopped: 'bg-orange-500',
+  not_scheduled: 'bg-gray-400',
 }
 
 export const STATUS_LABELS: Record<string, string> = {
@@ -138,4 +146,5 @@ export const STATUS_LABELS: Record<string, string> = {
   scheduled: 'Scheduled',
   paused: 'Paused',
   manually_stopped: 'Manual Stop',
+  not_scheduled: 'Not Scheduled',
 }

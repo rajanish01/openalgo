@@ -2895,6 +2895,12 @@ def get_schedule_status(config):
     if config.get("manually_stopped"):
         return "manually_stopped", "Manually stopped - click Start to resume"
 
+    # An explicitly unscheduled strategy is not armed, whatever schedule
+    # times it still carries for a later start. Legacy configs with no
+    # flag at all keep the old reading below.
+    if config.get("is_scheduled") is False:
+        return "not_scheduled", "Not scheduled - click Start to run it now"
+
     # Exchange-aware pause: any non-trading day for the strategy's exchange
     paused_reason = config.get("paused_reason")
     if paused_reason in ("holiday", "weekend"):

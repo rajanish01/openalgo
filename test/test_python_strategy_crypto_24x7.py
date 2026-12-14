@@ -104,6 +104,28 @@ def test_status_reads_24x7_without_a_stop_time(ps):
     assert "None" not in message
 
 
+def test_an_explicitly_unscheduled_strategy_does_not_read_as_scheduled(ps):
+    # Stored schedule times alone made every strategy read "Scheduled",
+    # including one deployed with is_scheduled=False (registered but not
+    # armed). Only the explicit False opts out; a config with no flag at
+    # all keeps the legacy reading pinned by the 24/7 test above.
+    patcher = _at(ps, 3, 0)
+    try:
+        status, message = ps.get_schedule_status(
+            {
+                "exchange": "NFO",
+                "is_scheduled": False,
+                "schedule_start": "09:15",
+                "schedule_stop": "15:30",
+                "schedule_days": ["mon", "tue", "wed", "thu", "fri"],
+            }
+        )
+    finally:
+        patcher.stop()
+    assert status == "not_scheduled"
+    assert "Not scheduled" in message
+
+
 def _schedule_request(ps, payload, config):
     from flask import Flask
 
